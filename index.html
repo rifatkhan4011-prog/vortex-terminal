@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#07110c">
+<title>VORTEX TERMINAL</title>
+<style>
+:root{color-scheme:dark;--bg:#07110c;--panel:#0c1b12;--green:#46ff91;--muted:#8ba997}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% 0,#12321f,var(--bg) 55%);color:#e8fff0;font:15px ui-monospace,SFMono-Regular,Consolas,monospace;min-height:100vh;display:grid;place-items:center;padding:18px}
+main{width:min(760px,100%);border:1px solid #245b39;border-radius:18px;background:#08150edb;box-shadow:0 18px 70px #0008;overflow:hidden}
+header{padding:20px 22px;border-bottom:1px solid #1b432a;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.logo{font-size:clamp(22px,5vw,32px);font-weight:900;letter-spacing:3px;color:var(--green)}.sub{font-size:11px;color:var(--muted);margin-top:5px;letter-spacing:1px}
+.status{font-size:11px;color:var(--green);border:1px solid #28633d;border-radius:99px;padding:7px 10px}
+section{padding:22px}.login{max-width:420px;margin:auto;text-align:center;padding:36px 22px}
+h1{font-size:19px;letter-spacing:2px;color:var(--green)}p{color:var(--muted);line-height:1.6}
+input{width:100%;padding:14px;background:#061009;border:1px solid #28583a;border-radius:9px;color:#fff;font:inherit;margin:12px 0}
+button{font:inherit;border:1px solid #3cbd70;background:#10351f;color:#baffd0;padding:12px 16px;border-radius:9px;cursor:pointer}
+button:hover{background:#174b2b}.wide{width:100%}.toolbar{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px}
+#screen{height:340px;overflow:auto;background:#030905;border:1px solid #1d482c;border-radius:10px;padding:16px;white-space:pre-wrap;line-height:1.65}
+.line{color:#c6f6d5}.prompt{color:var(--green)}.muted{color:var(--muted)}.command{display:flex;gap:8px;margin-top:12px}.command input{margin:0;flex:1;min-width:0}
+#error{color:#ff9b9b;min-height:22px;font-size:13px}
+footer{padding:14px 22px;border-top:1px solid #1b432a;color:#769382;font-size:11px;text-align:center}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><div><div class="logo">VORTEX</div><div class="sub">SECURE WEB TERMINAL · v1.0</div></div><div class="status" id="status">LOCKED</div></header>
+<section id="loginView" class="login">
+<h1>AUTHENTICATION REQUIRED</h1>
+<p>Enter your access password to open the terminal.</p>
+<form id="loginForm">
+<input id="password" type="password" placeholder="Terminal password" autocomplete="current-password" required>
+<button class="wide" type="submit">UNLOCK TERMINAL</button>
+</form><div id="error" role="alert"></div>
+</section>
+<section id="terminalView" hidden>
+<div class="toolbar"><span class="muted">SESSION ACTIVE</span><button id="logout">LOG OUT</button></div>
+<div id="screen" aria-live="polite"><span class="prompt">VORTEX@WEB:~$</span> Welcome. Type <b>help</b> to see available commands.</div>
+<form class="command" id="commandForm"><input id="command" placeholder="Enter command..." autocomplete="off" spellcheck="false" aria-label="Command"><button>RUN</button></form>
+<p class="muted">This starter version runs safe built-in commands only. It does not execute arbitrary operating-system commands.</p>
+</section>
+<footer>VORTEX TERMINAL · ACCESS PROTECTED</footer>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+function showTerminal(on){$('loginView').hidden=on;$('terminalView').hidden=!on;$('status').textContent=on?'UNLOCKED':'LOCKED';if(on)$('command').focus()}
+async function check(){try{const r=await fetch('/api/session');const d=await r.json();showTerminal(!!d.authenticated)}catch{showTerminal(false)}}
+$('loginForm').addEventListener('submit',async e=>{e.preventDefault();$('error').textContent='Checking…';try{const r=await fetch('/api/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:$('password').value})});const d=await r.json();if(!r.ok)throw Error(d.error||'Login failed');$('password').value='';$('error').textContent='';showTerminal(true)}catch(err){$('error').textContent=err.message}});
+$('logout').addEventListener('click',async()=>{await fetch('/api/logout',{method:'POST'});showTerminal(false)});
+function print(text){const s=$('screen');s.append(document.createTextNode('\n'));const span=document.createElement('span');span.className='line';span.textContent=text;s.append(span);s.scrollTop=s.scrollHeight}
+$('commandForm').addEventListener('submit',async e=>{e.preventDefault();const cmd=$('command').value.trim();if(!cmd)return;$('command').value='';print('VORTEX@WEB:~$ '+cmd);try{const r=await fetch('/api/terminal',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({command:cmd})});const d=await r.json();if(r.status===401){showTerminal(false);throw Error('Session expired. Log in again.')}if(!r.ok)throw Error(d.error||'Command failed');if(d.clear){$('screen').textContent='';return}print(d.output)}catch(err){print('ERROR: '+err.message)}});
+check();
+</script>
+</body></html>
